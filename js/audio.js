@@ -23,7 +23,43 @@ export function ensureAudio(gesture = true) {
 }
 /** 「音をなおす」：むりやり作り直してテストの音を鳴らす（さわった中で呼ぶ） */
 export function resetAudio() { broken = true; ensureAudio(true); const w = audioCfg.sfx; audioCfg.sfx = true; tone([[660, 0.1], [880, 0.16]]); audioCfg.sfx = w; }
-for (const t of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(t, () => ensureAudio(true), true);
+for (const t of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(t, () => { ensureAudio(true); unlockSpeech(); }, true);
+
+// ── 端末の読み上げ（音声ファイルのないカード用）──
+const SS = window.speechSynthesis || null;
+let voice = null, spokeOnce = false;
+/** この端末で読み上げが使えるか */
+export const canSpeak = () => !!(SS && window.SpeechSynthesisUtterance);
+// きれいな声を優先（iPhone・Mac の Siri/拡張音声、Edge の Natural、Chrome の Google の声など）
+const GOOD = /(premium|enhanced|natural|neural|siri|samantha|ava|allison|aria|jenny|google us english|google uk english)/i;
+function pickVoice() {
+  if (!SS) return;
+  const vs = SS.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+  const score = (v) => (/^en[-_]us/i.test(v.lang) ? 4 : /^en[-_]gb/i.test(v.lang) ? 2 : 0) + (GOOD.test(v.name) ? 8 : 0) + (v.localService ? 1 : 0)
+    - (/(eloquence|novelty|bad news|bells|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|albert|bahh|boing|wobble|superstar|grandpa|grandma|rocko|shelley|flo|reed|sandy|eddy)/i.test(v.name) ? 20 : 0);
+  voice = vs.sort((a, b) => score(b) - score(a))[0] || null;
+}
+if (SS) { pickVoice(); SS.addEventListener?.('voiceschanged', pickVoice); }
+// iPhone/iPad では、最初の読み上げを画面にさわった中で始めないと鳴らないので、無音で1回読ませておく
+function unlockSpeech() {
+  if (spokeOnce || !canSpeak()) return;
+  spokeOnce = true;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; SS.speak(u); } catch { /* 非対応 */ }
+}
+/** 英語を端末の声で読む。読めたら true */
+export function speakText(text) {
+  stopVoice();
+  if (!text || !canSpeak()) return false;
+  try {
+    if (!voice) pickVoice();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice ? voice.lang : 'en-US';
+    if (voice) u.voice = voice;
+    u.rate = 0.9;
+    SS.speak(u);
+    return true;
+  } catch { return false; }
+}
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); stopVoice(); return; }
@@ -58,6 +94,7 @@ export function stopVoice() {
   try { if (src) src.stop(); } catch { /* 止まっている */ }
   src = null;
   if (el) { el.pause(); el = null; }
+  try { if (SS && (SS.speaking || SS.pending)) SS.cancel(); } catch { /* 非対応 */ }
 }
 /** 音声を鳴らす。鳴らせたら true */
 export async function playVoice(k, getBytes, type = 'audio/mpeg') {

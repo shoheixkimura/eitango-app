@@ -2,8 +2,8 @@ import { APP_NAME, VERSION, HISTORY } from './config.js';
 import { today, now, addDays, parseD, weekStart, range, isDebugDate } from './dates.js';
 import { Rating, State, preview, rate, ivlLabel, dayQueue, pickNext, summarize, newInfo, MATURE_DAYS, isRetired, setRetired, retiredList, hasNewLeft } from './srs.js';
 import { dayN, weekN, lastWeekN, streak, ranking, gapToNext, mergeProfile, mergeProgress, trimProgress } from './records.js';
-import { audioCfg, ensureAudio, resetAudio, playVoice, preload, stopVoice, tone } from './audio.js';
-import { sanitize, plainText, soundsOf, imagesOf } from './sanitize.js';
+import { audioCfg, ensureAudio, resetAudio, playVoice, preload, stopVoice, tone, canSpeak, speakText } from './audio.js';
+import { sanitize, plainText, soundsOf, imagesOf, speechText } from './sanitize.js';
 import { readApkg, guessMap, buildDeck, sortNotes, deckIdFor, cardOf, ROLES } from './importer.js';
 import * as idb from './idb.js';
 import { wordKey, isExtDoc, parseExtFile, matchCount, getLocalExt, saveExt, uploadExt, syncExt } from './extras.js';
@@ -450,7 +450,9 @@ async function viewStudy(did) {
   const revoke = () => { S.urls.forEach((u) => URL.revokeObjectURL(u)); S.urls = []; };
   cleanup = () => { revoke(); stopVoice(); hideToast(); document.removeEventListener('keydown', onKey); };
   const playName = (nm) => { if (nm) playVoice(did + '/' + nm, () => mediaBytes(did, nm), typeOf(nm)); };
-  const play = () => { if (S.card) playName(S.card.snd[0]); };
+  // 音声ファイルがないカードは、表（単語・熟語）を端末の声で読む（設定で切れる）
+  const speakable = (c) => !c.snd[0] && DB.tts !== false && canSpeak() && !!speechText(c.en);
+  const play = () => { if (!S.card) return; if (S.card.snd[0]) playName(S.card.snd[0]); else if (speakable(S.card)) speakText(speechText(S.card.en)); };
   const playEx = () => { if (S.card && S.back) playName(S.card.snd2[0]); };
 
   async function next() {
@@ -500,7 +502,7 @@ async function viewStudy(did) {
         ${S.back ? '<button class="grad" data-act="gradask" title="このカードを卒業させる（もう出さない）">🎓 卒業</button>' : ''}
         ${imgHtml ? `<div class="fimg">${imgHtml}</div>` : ''}
         <div class="en ${plainText(c.en).split(' ').length <= 3 ? 'word' : ''}">${en || '<span class="note">（英語がありません）</span>'}</div>
-        ${c.snd[0] ? '<button class="btn listen" data-act="play">🔊 もう一度聞く<small>R</small></button>' : ''}
+        ${c.snd[0] || speakable(c) ? '<button class="btn listen" data-act="play">🔊 もう一度聞く<small>R</small></button>' : ''}
         ${S.back ? `<hr>${pos ? `<span class="pos">${esc(pos)}</span>` : ''}<div class="ja">${ja || '<span class="note">（和訳がありません）</span>'}</div>
           ${xt[3] ? `<div class="ex fam"><b>👪 家族の例文</b><div class="exen">${esc(xt[3])}</div>${xt[4] ? `<div class="exja">${esc(xt[4])}</div>` : ''}</div>` : ''}
           ${xt[0] || xt[1] ? `<div class="xtra">${xt[0] ? `<p class="xeasy"><b>💡 やさしい説明</b>${esc(xt[0])}</p>` : ''}${xt[1] ? `<p class="xety"><b>🧩 語源</b>${esc(xt[1])}</p>` : ''}</div>` : ''}
@@ -774,6 +776,8 @@ async function viewSettings() {
     <section class="card">
       <h3>この端末</h3>
       <label class="fld inline">効果音<select id="sound"><option value="1" ${DB.sound !== false ? 'selected' : ''}>あり</option><option value="0" ${DB.sound !== false ? '' : 'selected'}>なし</option></select></label>
+      <label class="fld inline">音声のないカードを読み上げる<select id="tts"><option value="1" ${DB.tts !== false ? 'selected' : ''}>する</option><option value="0" ${DB.tts !== false ? '' : 'selected'}>しない</option></select></label>
+      ${canSpeak() ? '' : '<p class="note">この端末（ブラウザ）は読み上げに対応していません。</p>'}
       <div class="row"><button class="btn" data-act="fixsnd">🔧 音をなおす（テストの音が鳴ります）</button></div>
       <p class="note">英文の音声が出ないとき：画面をどこか1回タップ → 「音をなおす」 → それでもだめなら、アプリを終了してひらき直してください。消音スイッチや音量も確かめてください。</p>
     </section>
@@ -789,6 +793,7 @@ async function viewSettings() {
     const id = e.target.id, v = e.target.value;
     if (id === 'newPerDay') { P.newPerDay = +v; save(); }
     if (id === 'sound') { DB.sound = v === '1'; audioCfg.sfx = DB.sound; saveLocal(); }
+    if (id === 'tts') { DB.tts = v === '1'; saveLocal(); }
     if (id === 'extfile' && e.target.files[0]) {
       const did = e.target.dataset.deck, f = e.target.files[0];
       e.target.value = '';

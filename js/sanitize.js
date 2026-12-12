@@ -16,6 +16,11 @@ export function plainText(s) {
   return (t.content.textContent || '').replace(/\s+/g, ' ').trim();
 }
 
+/** 端末の読み上げに渡す文字：表示用の文字から、～ や記号を取りのぞく（"`false" → "false"、"look ~ up" → "look up"） */
+export function speechText(s) {
+  return plainText(s).replace(/[~～〜…`*_#^|<>\[\]{}()（）「」]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /**
  * 安全な HTML にする。img は imgUrl(ファイル名) が返す URL に差しかえ（返さなければ消す）。
  * noImg=true なら img を消す（画像は別の場所に出すとき）

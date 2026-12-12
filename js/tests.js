@@ -4,7 +4,7 @@ import { Rating, State, pack, unpack, rate, preview, ivlLabel, dayQueue, pickNex
 import { streak, weekN, lastWeekN, lastWeekSoFarN, ranking, gapToNext, mergeProfile, mergeProgress, pickCard } from './records.js';
 import { guessMap } from './importer.js';
 import { wordKey, parseExtFile, matchCount, isExtDoc } from './extras.js';
-import { sanitize, plainText, soundsOf } from './sanitize.js';
+import { sanitize, plainText, soundsOf, speechText } from './sanitize.js';
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0, sec = null;
@@ -150,6 +150,9 @@ try {
   ok(html.includes('<b>Hi</b>') && html.includes('src="blob:ok"') && html.includes('link'), '文字・太字・画像は残る', html);
   eq(plainText('A<br>B [sound:x.mp3]'), 'A B', '表示用の文字');
   eq(soundsOf('x[sound:a b.mp3]y[sound:c.mp3]'), ['a b.mp3', 'c.mp3'], '[sound:] のファイル名');
+  eq(speechText('`false'), 'false', '読み上げ用の文字：記号を消す');
+  eq(speechText('look ～ up<br>[sound:x.mp3]'), 'look up', '読み上げ用の文字：～ と [sound:] を消す');
+  eq(speechText('prevent A from B'), 'prevent A from B', '読み上げ用の文字：熟語はそのまま');
 } catch (e) {
   group('エラー'); ok(false, e.message, e.stack);
 } finally {

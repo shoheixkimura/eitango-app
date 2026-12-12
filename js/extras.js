@@ -1,6 +1,6 @@
-// 「やさしい説明」と「語源」：単語帳とは別に、単語（英語の文字）ごとに持つ。
+// 「やさしい説明」「語源」「品詞」「家族の例文」：単語帳とは別に、単語（英語の文字）ごとに持つ。
 // 単語帳を取り込み直しても消えないように、単語帳の ID と単語の文字で結びつける。
-//   この端末   → IndexedDB の meta「ext:{単語帳のID}」= { rev, at, items: { 単語: [やさしい説明, 語源] } }
+//   この端末   → IndexedDB の meta「ext:{単語帳のID}」= { rev, at, items: { 単語: [やさしい説明, 語源, 品詞, 例文, 例文の訳] } }
 //   クラウド   → decks/x{単語帳のID}（目印：kind 'ext'・rev・かたまりの数）と blobs/x{単語帳のID}_{rev}_{番号}
 // 中身は教材の単語にもとづくので、公開リポジトリには置かず、家族の合言葉の場所にだけ置く。
 import * as idb from './idb.js';
@@ -15,17 +15,19 @@ export function wordKey(s) {
 export const extDocId = (deckId) => 'x' + deckId;
 export const isExtDoc = (m) => !!m && (m.kind === 'ext' || /^x/.test(String(m.id || '')));
 
-/** 説明ファイル（JSON）を読む。{ items: { 単語: [説明, 語源] } } か [{ word, easy, ety }] の形 */
+/** 説明ファイル（JSON）を読む。{ items: { 単語: [説明, 語源, 品詞, 例文, 例文の訳] } } か [{ word, easy, ety, pos, ex, exja }] の形（品詞・例文はなくてもよい） */
+const EXT_KEYS = ['easy', 'ety', 'pos', 'ex', 'exja'];
 export function parseExtFile(text) {
   const d = JSON.parse(text), items = {};
-  const add = (w, easy, ety) => {
+  const add = (w, v) => {
     const k = wordKey(w || '');
     if (!k) return;
-    const e1 = String(easy || '').trim().slice(0, 400), e2 = String(ety || '').trim().slice(0, 400);
-    if (e1 || e2) items[k] = [e1, e2];
+    const arr = EXT_KEYS.map((key, i) => String((Array.isArray(v) ? v[i] : v && typeof v === 'object' ? v[key] : i === 0 ? v : '') || '').trim().slice(0, 400));
+    while (arr.length > 2 && !arr[arr.length - 1]) arr.pop();
+    if (arr.some((x) => x)) items[k] = arr;
   };
-  if (Array.isArray(d)) d.forEach((x) => x && add(x.word, x.easy, x.ety));
-  else if (d && d.items && typeof d.items === 'object') for (const [w, v] of Object.entries(d.items)) add(w, Array.isArray(v) ? v[0] : v.easy, Array.isArray(v) ? v[1] : v.ety);
+  if (Array.isArray(d)) d.forEach((x) => x && add(x.word, x));
+  else if (d && d.items && typeof d.items === 'object') for (const [w, v] of Object.entries(d.items)) add(w, v);
   else throw new Error('説明ファイルの形ではありません');
   if (!Object.keys(items).length) throw new Error('説明が1つも入っていません');
   return items;

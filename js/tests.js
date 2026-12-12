@@ -133,6 +133,8 @@ try {
   const items = parseExtFile(JSON.stringify({ items: { Juror: ['裁判で話し合う人', 'jur(法)+-or(人)'], empty: ['', ''] } }));
   eq(items, { juror: ['裁判で話し合う人', 'jur(法)+-or(人)'] }, '説明ファイルを読む（空のものは入れない）');
   eq(parseExtFile(JSON.stringify([{ word: 'jury', easy: 'a', ety: '' }])), { jury: ['a', ''] }, '配列の形も読める');
+  eq(parseExtFile(JSON.stringify({ items: { gut: ['腸', '', '名詞', 'Hiroto trusted his gut.', 'ヒロトは直感を信じた。'] } })).gut, ['腸', '', '名詞', 'Hiroto trusted his gut.', 'ヒロトは直感を信じた。'], '品詞と家族の例文も読める');
+  eq(parseExtFile(JSON.stringify([{ word: 'jury', pos: '名詞', ex: 'Sako was on the jury.' }])).jury, ['', '', '名詞', 'Sako was on the jury.'], '説明なしで品詞・例文だけでもよい');
   eq(matchCount(['juror', 'jury', 'JUROR'], items), 2, '単語帳と合う数');
   ok(isExtDoc({ id: 'xd123', kind: 'ext' }) && !isExtDoc({ id: 'd123' }), '説明の目印は単語帳の一覧に入れない');
 

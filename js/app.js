@@ -484,8 +484,8 @@ async function viewStudy(did) {
     const imgHtml = c.img.filter((n) => c.imgs[n]).map((n) => `<img src="${c.imgs[n]}" alt="">`).join('');
     const mp = D.deck.models[D.byG.get(S.cur)[1]].map, url = (n) => c.imgs[n] || null;
     const en = sanitize(c.en, url, mp.img === mp.en), ja = sanitize(c.ja, url, mp.img === mp.ja);
-    const pos = plainText(c.pos), ex = sanitize(c.ex, url, true), exja = sanitize(c.exja, url, true);
-    const xt = (D.ext || {})[wordKey(c.en)];
+    const xt = (D.ext || {})[wordKey(c.en)] || [];
+    const pos = plainText(c.pos) || xt[2] || '', ex = sanitize(c.ex, url, true), exja = sanitize(c.exja, url, true);
     let foot;
     if (!S.back) foot = `<button class="btn primary huge show" data-act="show">答えを見る<small>スペース</small></button>`;
     else {
@@ -502,7 +502,8 @@ async function viewStudy(did) {
         <div class="en ${plainText(c.en).split(' ').length <= 3 ? 'word' : ''}">${en || '<span class="note">（英語がありません）</span>'}</div>
         ${c.snd[0] ? '<button class="btn listen" data-act="play">🔊 もう一度聞く<small>R</small></button>' : ''}
         ${S.back ? `<hr>${pos ? `<span class="pos">${esc(pos)}</span>` : ''}<div class="ja">${ja || '<span class="note">（和訳がありません）</span>'}</div>
-          ${xt && (xt[0] || xt[1]) ? `<div class="xtra">${xt[0] ? `<p class="xeasy"><b>💡 やさしい説明</b>${esc(xt[0])}</p>` : ''}${xt[1] ? `<p class="xety"><b>🧩 語源</b>${esc(xt[1])}</p>` : ''}</div>` : ''}
+          ${xt[3] ? `<div class="ex fam"><b>👪 家族の例文</b><div class="exen">${esc(xt[3])}</div>${xt[4] ? `<div class="exja">${esc(xt[4])}</div>` : ''}</div>` : ''}
+          ${xt[0] || xt[1] ? `<div class="xtra">${xt[0] ? `<p class="xeasy"><b>💡 やさしい説明</b>${esc(xt[0])}</p>` : ''}${xt[1] ? `<p class="xety"><b>🧩 語源</b>${esc(xt[1])}</p>` : ''}</div>` : ''}
           ${ex ? `<div class="ex"><div class="exen">${ex}</div>${exja ? `<div class="exja">${exja}</div>` : ''}${c.snd2[0] ? '<button class="btn listen sm2" data-act="playex">🔊 例文を聞く<small>E</small></button>' : ''}</div>` : ''}` : ''}
       </section>
       <footer class="sfoot">${foot}</footer>
@@ -757,7 +758,7 @@ async function viewSettings() {
       ${Object.keys(TASKS).filter((k) => k !== 'imp').map(taskHtml).join('')}
       <div class="row"><button class="btn primary" data-act="import">📥 .apkg を取り込む</button>${hidden.length ? `<button class="btn" data-act="unhide">外した単語帳をもどす（${hidden.length}）</button>` : ''}</div>
       <input type="file" id="extfile" accept="application/json,.json" hidden>
-      <p class="note">「💡 説明」で、やさしい説明と語源のファイル（.json）を取り込めます。答えの画面に出て、家族の端末にも共有されます。単語帳を取り込み直しても消えません。</p>
+      <p class="note">「💡 説明」で、やさしい説明・語源・品詞・家族の例文のファイル（.json）を取り込めます。答えの画面に出て、家族の端末にも共有されます。単語帳を取り込み直しても消えません。</p>
       <p class="note">「外す」は一覧から外すだけです。クラウドの単語帳と学習記録は消えません（完全に消すのは管理者が Firebase の画面で行います）。</p>
     </section>
     <section class="card">
@@ -796,7 +797,7 @@ async function viewSettings() {
         const D = await loadDeck(did);
         const words = D.deck.notes.map((n) => cardOf(D.deck, n).en), hit = matchCount(words, items);
         if (!hit) throw new Error('この単語帳の単語と1つも合いませんでした');
-        if (!confirm(`「${D.deck.name}」の ${words.length}枚のうち ${hit}枚に、やさしい説明・語源をつけます。前に取り込んだ説明とは置きかわります。よろしいですか？`)) return;
+        if (!confirm(`「${D.deck.name}」の ${words.length}枚のうち ${hit}枚に、やさしい説明・語源・品詞・例文をつけます。前に取り込んだ説明とは置きかわります。よろしいですか？`)) return;
         await saveExt(null, did, items);
         D.ext = items;
         if (cloudOn()) await syncNow();

@@ -754,7 +754,7 @@ async function viewSettings() {
     <section class="card">
       <h3>📘 単語帳</h3>
       ${decks.map((d) => `<div class="drow"><div><b>${esc(d.name)}</b><small>${d.count || 0}文・音声${d.audio || 0}個${d.local ? '' : '・未ダウンロード'}${ups[d.id] && cloudOn() ? (d.done ? '・家族と共有ずみ' : `・共有 ${ups[d.id].done}/${ups[d.id].total}`) : ''}</small></div>
-        <span><button class="btn sm" data-act="rename" data-id="${d.id}">名前</button>${d.local ? `<button class="btn sm" data-act="extpick" data-id="${d.id}">💡 説明</button>` : ''}${ups[d.id] && cloudOn() && !d.done ? `<button class="btn sm" data-act="upload" data-id="${d.id}">共有を続ける</button>` : ''}<button class="btn sm danger" data-act="hide" data-id="${d.id}">外す</button></span></div>`).join('') || '<p class="note">まだありません</p>'}
+        <span><button class="btn sm" data-act="rename" data-id="${d.id}">名前</button><button class="btn sm" data-act="extpick" data-id="${d.id}">💡 説明</button>${ups[d.id] && cloudOn() && !d.done ? `<button class="btn sm" data-act="upload" data-id="${d.id}">共有を続ける</button>` : ''}<button class="btn sm danger" data-act="hide" data-id="${d.id}">外す</button></span></div>`).join('') || '<p class="note">まだありません</p>'}
       ${Object.keys(TASKS).filter((k) => k !== 'imp').map(taskHtml).join('')}
       <div class="row"><button class="btn primary" data-act="import">📥 .apkg を取り込む</button>${hidden.length ? `<button class="btn" data-act="unhide">外した単語帳をもどす（${hidden.length}）</button>` : ''}</div>
       <input type="file" id="extfile" accept="application/json,.json" hidden>
@@ -795,13 +795,21 @@ async function viewSettings() {
       (async () => {
         const items = parseExtFile(await f.text());
         const D = await loadDeck(did);
-        const words = D.deck.notes.map((n) => cardOf(D.deck, n).en), hit = matchCount(words, items);
-        if (!hit) throw new Error('この単語帳の単語と1つも合いませんでした');
-        if (!confirm(`「${D.deck.name}」の ${words.length}枚のうち ${hit}枚に、やさしい説明・語源・品詞・例文をつけます。前に取り込んだ説明とは置きかわります。よろしいですか？`)) return;
+        let hit = Object.keys(items).length;
+        if (D) {
+          const words = D.deck.notes.map((n) => cardOf(D.deck, n).en);
+          hit = matchCount(words, items);
+          if (!hit) throw new Error('この単語帳の単語と1つも合いませんでした');
+          if (!confirm(`「${D.deck.name}」の ${words.length}枚のうち ${hit}枚に、やさしい説明・語源・品詞・例文をつけます。前に取り込んだ説明とは置きかわります。よろしいですか？`)) return;
+        } else {
+          // この端末にまだ単語帳の中身がないとき：単語帳のIDに結びつけて置いておき、ダウンロードされたら使う
+          const name = (DB.decks[did] && DB.decks[did].name) || 'この単語帳';
+          if (!confirm(`「${name}」に、${hit}語ぶんのやさしい説明・語源・品詞・例文をつけます（この端末ではまだ単語帳をダウンロードしていないので、合う数は学習を始めたときに分かります）。前に取り込んだ説明とは置きかわります。よろしいですか？`)) return;
+        }
         await saveExt(null, did, items);
-        D.ext = items;
+        if (D) D.ext = items;
         if (cloudOn()) await syncNow();
-        alert(`${hit}枚に説明をつけました。${cloudOn() ? '家族の端末にも共有しました。' : ''}`);
+        alert(`${D ? hit + '枚' : hit + '語ぶん'}に説明をつけました。${cloudOn() ? '家族の端末にも共有しました。' : ''}`);
         go(viewSettings);
       })().catch((err) => alert('取り込めませんでした: ' + err.message));
     }
